@@ -1,0 +1,67 @@
+# Northflank Service Configuration
+# Apply via: northflank apply -f northflank-service.yaml
+# Or via Northflank Dashboard: New Service -> Import from Git
+
+project: veyra-ai-engine
+service:
+  id: veyra-mind-ai
+  name: VeyraMind AI
+  type: web
+  description: "VeyraMind AI Backend - Developer Agent + Sales Agent + Orchestrator"
+  
+  # Source
+  repository:
+    provider: github
+    owner: YOUR_GITHUB_USERNAME
+    name: veyra-ai-engine
+    branch: main
+  
+  # Build
+  build:
+    type: dockerfile
+    dockerfilePath: Dockerfile
+    buildArgs: {}
+  
+  # Runtime
+  port: 8000
+  protocol: http
+  
+  # Resources (Free Tier compatible)
+  resources:
+    cpu: 0.5
+    memory: 512Mi
+    replicas: 1
+    maxReplicas: 2
+  
+  # Environment Variables
+  environment:
+    - name: PORT
+      value: "8000"
+    - name: ENV
+      value: "production"
+    - name: LOG_LEVEL
+      value: "info"
+  
+  # Health Check
+  healthCheck:
+    path: /health
+    interval: 30
+    timeout: 10
+    retries: 3
+  
+  # Scaling
+  scaling:
+    minReplicas: 1
+    maxReplicas: 2
+    targetCPUUtilization: 70
+  
+  # Deployment
+  deployment:
+    strategy: rolling
+    maxSurge: 1
+    maxUnavailable: 0
+
+# Custom Domain (optional)
+# domains:
+#   - name: ai.veyra.co
+#     certificate: auto

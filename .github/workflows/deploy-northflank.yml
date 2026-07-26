@@ -1,0 +1,71 @@
+name: Deploy to Northflank
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  NORTHFLANK_API_URL: https://api.northflank.com/v1
+  PROJECT_ID: veyra-ai-engine
+  SERVICE_ID: veyra-mind-ai
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Northflank Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: registry.northflank.com
+          username: ${{ secrets.NORTHFLANK_USERNAME }}
+          password: ${{ secrets.NORTHFLANK_API_TOKEN }}
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: registry.northflank.com/${{ env.PROJECT_ID }}/${{ env.SERVICE_ID }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix={{branch}}-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trigger Northflank Deployment
+        run: |
+          curl -X POST "${{ env.NORTHFLANK_API_URL }}/projects/${{ env.PROJECT_ID }}/services/${{ env.SERVICE_ID }}/deployments" \
+            -H "Authorization: Bearer ${{ secrets.NORTHFLANK_API_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "build": {
+                "dockerfilePath": "Dockerfile",
+                "buildArgs": {}
+              }
+            }'
+        env:
+          NORTHFLANK_API_TOKEN: ${{ secrets.NORTHFLANK_API_TOKEN }}
+
+      - name: Wait for Deployment
+        run: |
+          echo "Deployment triggered. Check Northflank dashboard for status."
+          echo "Service URL will be: https://${{ env.SERVICE_ID }}-${{ env.PROJECT_ID }}.northflank.app"
